@@ -1,0 +1,11 @@
+{
+  "registrationId": "REG-1014B",
+  "studentId": "STU-113",
+  "semester": "2026-FALL",
+  "courses": [
+    {
+      "courseId": "HIST1001",
+      "sectionId": "01"
+    }
+  ]
+}

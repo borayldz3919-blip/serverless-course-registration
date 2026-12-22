@@ -1,0 +1,12 @@
+[
+  {"courseId": "SE1105", "name": "Introduction to Programming", "credits": 4, "prerequisites": []},
+  {"courseId": "SE2206", "name": "Data Structures", "credits": 4, "prerequisites": ["SE1105"]},
+  {"courseId": "SE3355", "name": "Internet Programming", "credits": 3, "prerequisites": ["SE1105"]},
+  {"courseId": "SE3317", "name": "Database Systems", "credits": 3, "prerequisites": ["SE2206"]},
+  {"courseId": "SE4402", "name": "Software Architecture", "credits": 3, "prerequisites": ["SE2206"]},
+  {"courseId": "SE4458", "name": "Software for Large Scale Systems", "credits": 3, "prerequisites": ["SE2206"]},
+  {"courseId": "SE4490", "name": "Cloud Security", "credits": 3, "prerequisites": ["SE4458"]},
+  {"courseId": "SE4470", "name": "Machine Learning", "credits": 4, "prerequisites": ["SE2206"]},
+  {"courseId": "ENG1001", "name": "Academic English", "credits": 2, "prerequisites": []},
+  {"courseId": "HIST1001", "name": "History of Technology", "credits": 2, "prerequisites": []}
+]

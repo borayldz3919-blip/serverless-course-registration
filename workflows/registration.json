@@ -1,0 +1,609 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "functionsUrl": {
+      "type": "String"
+    },
+    "functionKey": {
+      "type": "SecureString"
+    }
+  },
+  "triggers": {
+    "When_file_is_uploaded": {
+      "type": "Request",
+      "kind": "Http",
+      "description": "Event Grid calls this address for every new file.",
+      "inputs": {
+        "schema": {}
+      }
+    }
+  },
+  "actions": {
+    "Acknowledge_event": {
+      "type": "Response",
+      "kind": "Http",
+      "description": "Answers Event Grid at once. The validation code is only present in the one handshake that Event Grid sends when the subscription is created.",
+      "inputs": {
+        "statusCode": 200,
+        "body": {
+          "validationResponse": "@triggerBody()?[0]?['data']?['validationCode']"
+        }
+      },
+      "runAfter": {}
+    },
+    "Is_handshake": {
+      "type": "If",
+      "expression": {
+        "and": [
+          {
+            "equals": [
+              "@triggerBody()[0]['eventType']",
+              "Microsoft.EventGrid.SubscriptionValidationEvent"
+            ]
+          }
+        ]
+      },
+      "actions": {
+        "End_handshake": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Succeeded"
+          },
+          "runAfter": {}
+        }
+      },
+      "else": {
+        "actions": {}
+      },
+      "runAfter": {
+        "Acknowledge_event": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Process_registration": {
+      "type": "Scope",
+      "actions": {
+        "Load_request": {
+          "type": "Http",
+          "description": "Read the uploaded file and validate its content.",
+          "inputs": {
+            "method": "POST",
+            "uri": "@{parameters('functionsUrl')}/LoadRequest",
+            "headers": {
+              "x-functions-key": "@parameters('functionKey')"
+            },
+            "body": {
+              "runId": "@{workflow()['run']['name']}",
+              "fileName": "@{last(split(triggerBody()[0]['subject'], '/blobs/'))}"
+            },
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 4,
+              "interval": "PT5S",
+              "minimumInterval": "PT5S",
+              "maximumInterval": "PT30S"
+            }
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          },
+          "runAfter": {}
+        },
+        "Claim_registration": {
+          "type": "Http",
+          "description": "Allow only one run per registration ID.",
+          "inputs": {
+            "method": "POST",
+            "uri": "@{parameters('functionsUrl')}/ClaimRegistration",
+            "headers": {
+              "x-functions-key": "@parameters('functionKey')"
+            },
+            "body": {
+              "runId": "@{workflow()['run']['name']}",
+              "registrationId": "@body('Load_request')['registrationId']",
+              "simulateFailure": "@body('Load_request')['simulateFailure']",
+              "studentId": "@body('Load_request')['studentId']",
+              "semester": "@body('Load_request')['semester']",
+              "fileName": "@{last(split(triggerBody()[0]['subject'], '/blobs/'))}"
+            },
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 4,
+              "interval": "PT5S",
+              "minimumInterval": "PT5S",
+              "maximumInterval": "PT30S"
+            }
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          },
+          "runAfter": {
+            "Load_request": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Is_new_registration": {
+          "type": "If",
+          "description": "Duplicates end here without any further action.",
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@body('Claim_registration')['isDuplicate']",
+                  false
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "Is_request_valid": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@body('Load_request')['isValid']",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Check_eligibility": {
+                  "type": "Http",
+                  "inputs": {
+                    "method": "POST",
+                    "uri": "@{parameters('functionsUrl')}/CheckEligibility",
+                    "headers": {
+                      "x-functions-key": "@parameters('functionKey')"
+                    },
+                    "body": {
+                      "runId": "@{workflow()['run']['name']}",
+                      "registrationId": "@body('Load_request')['registrationId']",
+                      "simulateFailure": "@body('Load_request')['simulateFailure']",
+                      "studentId": "@body('Load_request')['studentId']"
+                    },
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT5S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT30S"
+                    }
+                  },
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Check_tuition": {
+                  "type": "Http",
+                  "inputs": {
+                    "method": "POST",
+                    "uri": "@{parameters('functionsUrl')}/CheckTuition",
+                    "headers": {
+                      "x-functions-key": "@parameters('functionKey')"
+                    },
+                    "body": {
+                      "runId": "@{workflow()['run']['name']}",
+                      "registrationId": "@body('Load_request')['registrationId']",
+                      "simulateFailure": "@body('Load_request')['simulateFailure']",
+                      "studentId": "@body('Load_request')['studentId']"
+                    },
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT5S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT30S"
+                    }
+                  },
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Is_student_cleared": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@body('Check_eligibility')['passed']",
+                          true
+                        ]
+                      },
+                      {
+                        "equals": [
+                          "@body('Check_tuition')['passed']",
+                          true
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "For_each_course": {
+                      "type": "Foreach",
+                      "description": "Check every requested course on its own.",
+                      "foreach": "@body('Load_request')['courses']",
+                      "actions": {
+                        "Check_prerequisites": {
+                          "type": "Http",
+                          "inputs": {
+                            "method": "POST",
+                            "uri": "@{parameters('functionsUrl')}/CheckPrerequisites",
+                            "headers": {
+                              "x-functions-key": "@parameters('functionKey')"
+                            },
+                            "body": {
+                              "runId": "@{workflow()['run']['name']}",
+                              "registrationId": "@body('Load_request')['registrationId']",
+                              "simulateFailure": "@body('Load_request')['simulateFailure']",
+                              "studentId": "@body('Load_request')['studentId']",
+                              "semester": "@body('Load_request')['semester']",
+                              "courseId": "@items('For_each_course')['courseId']",
+                              "sectionId": "@items('For_each_course')['sectionId']"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT5S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT30S"
+                            }
+                          },
+                          "runtimeConfiguration": {
+                            "secureData": {
+                              "properties": [
+                                "inputs"
+                              ]
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Check_capacity": {
+                          "type": "Http",
+                          "inputs": {
+                            "method": "POST",
+                            "uri": "@{parameters('functionsUrl')}/CheckCapacity",
+                            "headers": {
+                              "x-functions-key": "@parameters('functionKey')"
+                            },
+                            "body": {
+                              "runId": "@{workflow()['run']['name']}",
+                              "registrationId": "@body('Load_request')['registrationId']",
+                              "simulateFailure": "@body('Load_request')['simulateFailure']",
+                              "studentId": "@body('Load_request')['studentId']",
+                              "semester": "@body('Load_request')['semester']",
+                              "courseId": "@items('For_each_course')['courseId']",
+                              "sectionId": "@items('For_each_course')['sectionId']"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT5S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT30S"
+                            }
+                          },
+                          "runtimeConfiguration": {
+                            "secureData": {
+                              "properties": [
+                                "inputs"
+                              ]
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Course_checks": {
+                          "type": "Compose",
+                          "inputs": {
+                            "courseId": "@items('For_each_course')['courseId']",
+                            "sectionId": "@items('For_each_course')['sectionId']",
+                            "prerequisites": "@body('Check_prerequisites')",
+                            "capacity": "@body('Check_capacity')"
+                          },
+                          "runAfter": {
+                            "Check_prerequisites": [
+                              "Succeeded"
+                            ],
+                            "Check_capacity": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 5
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Enrol_courses": {
+                      "type": "Http",
+                      "description": "Decide timetable, credits and last places under a database lock, and store everything in one transaction.",
+                      "inputs": {
+                        "method": "POST",
+                        "uri": "@{parameters('functionsUrl')}/EnrolCourses",
+                        "headers": {
+                          "x-functions-key": "@parameters('functionKey')"
+                        },
+                        "body": {
+                          "runId": "@{workflow()['run']['name']}",
+                          "registrationId": "@body('Load_request')['registrationId']",
+                          "simulateFailure": "@body('Load_request')['simulateFailure']",
+                          "studentId": "@body('Load_request')['studentId']",
+                          "semester": "@body('Load_request')['semester']",
+                          "courses": "@body('Load_request')['courses']",
+                          "courseChecks": "@outputs('Course_checks')"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT5S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT30S"
+                        }
+                      },
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      },
+                      "runAfter": {
+                        "For_each_course": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Reject_blocked_student": {
+                        "type": "Http",
+                        "inputs": {
+                          "method": "POST",
+                          "uri": "@{parameters('functionsUrl')}/RejectRegistration",
+                          "headers": {
+                            "x-functions-key": "@parameters('functionKey')"
+                          },
+                          "body": {
+                            "runId": "@{workflow()['run']['name']}",
+                            "registrationId": "@body('Load_request')['registrationId']",
+                            "simulateFailure": "@body('Load_request')['simulateFailure']",
+                            "courses": "@body('Load_request')['courses']",
+                            "checks": [
+                              "@body('Check_eligibility')",
+                              "@body('Check_tuition')"
+                            ]
+                          },
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT5S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT30S"
+                          }
+                        },
+                        "runtimeConfiguration": {
+                          "secureData": {
+                            "properties": [
+                              "inputs"
+                            ]
+                          }
+                        },
+                        "runAfter": {}
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Check_eligibility": [
+                      "Succeeded"
+                    ],
+                    "Check_tuition": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Reject_invalid_request": {
+                    "type": "Http",
+                    "inputs": {
+                      "method": "POST",
+                      "uri": "@{parameters('functionsUrl')}/RejectRegistration",
+                      "headers": {
+                        "x-functions-key": "@parameters('functionKey')"
+                      },
+                      "body": {
+                        "runId": "@{workflow()['run']['name']}",
+                        "registrationId": "@body('Load_request')['registrationId']",
+                        "simulateFailure": "@body('Load_request')['simulateFailure']",
+                        "courses": "@body('Load_request')['courses']",
+                        "checks": "@body('Load_request')['problems']"
+                      },
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT5S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT30S"
+                      }
+                    },
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    },
+                    "runAfter": {}
+                  }
+                }
+              },
+              "runAfter": {}
+            },
+            "Notify_student": {
+              "type": "Http",
+              "description": "The result is already stored, so a failure here never repeats the registration.",
+              "inputs": {
+                "method": "POST",
+                "uri": "@{parameters('functionsUrl')}/NotifyStudent",
+                "headers": {
+                  "x-functions-key": "@parameters('functionKey')"
+                },
+                "body": {
+                  "runId": "@{workflow()['run']['name']}",
+                  "registrationId": "@body('Load_request')['registrationId']",
+                  "simulateFailure": "@body('Load_request')['simulateFailure']"
+                },
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT5S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT30S"
+                }
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              },
+              "runAfter": {
+                "Is_request_valid": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Record_notification_failure": {
+              "type": "Http",
+              "inputs": {
+                "method": "POST",
+                "uri": "@{parameters('functionsUrl')}/RecordNotificationFailure",
+                "headers": {
+                  "x-functions-key": "@parameters('functionKey')"
+                },
+                "body": {
+                  "runId": "@{workflow()['run']['name']}",
+                  "registrationId": "@body('Load_request')['registrationId']"
+                },
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT5S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT30S"
+                }
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              },
+              "runAfter": {
+                "Notify_student": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Claim_registration": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Is_handshake": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Record_failure": {
+      "type": "Http",
+      "description": "Mark the request as FAILED so that it can be submitted again.",
+      "inputs": {
+        "method": "POST",
+        "uri": "@{parameters('functionsUrl')}/RecordFailure",
+        "headers": {
+          "x-functions-key": "@parameters('functionKey')"
+        },
+        "body": {
+          "runId": "@{workflow()['run']['name']}",
+          "fileName": "@{last(split(triggerBody()[0]['subject'], '/blobs/'))}"
+        },
+        "retryPolicy": {
+          "type": "exponential",
+          "count": 4,
+          "interval": "PT5S",
+          "minimumInterval": "PT5S",
+          "maximumInterval": "PT30S"
+        }
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      },
+      "runAfter": {
+        "Process_registration": [
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    },
+    "End_as_failed": {
+      "type": "Terminate",
+      "inputs": {
+        "runStatus": "Failed",
+        "runError": {
+          "code": "RegistrationFailed",
+          "message": "A step failed permanently. See the failed action and the StepErrors table."
+        }
+      },
+      "runAfter": {
+        "Record_failure": [
+          "Succeeded",
+          "Failed",
+          "TimedOut"
+        ]
+      }
+    }
+  },
+  "outputs": {}
+}

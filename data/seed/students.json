@@ -1,0 +1,17 @@
+[
+  {"studentId": "STU-101", "name": "Deniz Arslan", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-102", "name": "Ece Yalcin", "eligibilityStatus": "SUSPENDED", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-103", "name": "Kerem Aydin", "eligibilityStatus": "ACTIVE", "tuitionStatus": "OUTSTANDING", "maxCredits": 18},
+  {"studentId": "STU-104", "name": "Selin Koc", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-105", "name": "Mert Sahin", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-106", "name": "Zeynep Demir", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-107", "name": "Can Ozturk", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-108", "name": "Elif Kaya", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 9},
+  {"studentId": "STU-109", "name": "Baris Celik", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-110", "name": "Irem Polat", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-111", "name": "Onur Tekin", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-112", "name": "Asli Gunes", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-113", "name": "Emre Dogan", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18},
+  {"studentId": "STU-114", "name": "Naz Yildiz", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 9},
+  {"studentId": "STU-150", "name": "Tuna Ersoy", "eligibilityStatus": "ACTIVE", "tuitionStatus": "PAID", "maxCredits": 18}
+]
